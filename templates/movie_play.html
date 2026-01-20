@@ -1,0 +1,270 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ movie.title }} - Playing</title>
+<style>
+body {
+  margin: 0;
+  background: #000;
+  color: #fff;
+  height: 100vh;
+  overflow: hidden;
+  font-family: "Poppins", sans-serif;
+  display: flex;
+  flex-direction: column;
+}
+
+#videoContainer {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #000;
+}
+
+video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transition: all 0.5s ease-in-out;
+}
+
+/* ✨ Control Panel */
+.controls {
+  position: absolute;
+  bottom: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  z-index: 10;
+  background: rgba(0, 0, 0, 0.5);
+  padding: 10px 20px;
+  border-radius: 50px;
+  backdrop-filter: blur(5px);
+  animation: fadeIn 1s ease;
+}
+
+button {
+  background: transparent;
+  border: none;
+  color: #fff;
+  font-size: 1.5rem;
+  cursor: pointer;
+  transition: transform 0.2s ease, color 0.3s;
+}
+button:hover {
+  transform: scale(1.2);
+  color: #ff3c3c;
+}
+
+/* 🔊 Volume Slider */
+#volumeSlider {
+  width: 100px;
+  appearance: none;
+  height: 5px;
+  background: #666;
+  border-radius: 5px;
+  outline: none;
+  cursor: pointer;
+}
+#volumeSlider::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  background: #ff3c3c;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+/* 🔙 Back Button */
+.back-btn {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  padding: 8px 15px;
+  border-radius: 5px;
+  text-decoration: none;
+  font-weight: bold;
+  z-index: 15;
+  transition: all 0.3s ease;
+}
+.back-btn:hover {
+  background: #ff3c3c;
+  transform: scale(1.1);
+}
+
+/* ⚡ Animations */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(30px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+</style>
+</head>
+<body>
+
+<a href="{% url 'movies:movie_detail' movie.uuid %}" class="back-btn" id="backBtn">← Back</a>
+
+<div id="videoContainer">
+  {% if movie.videos.all %}
+  <video id="player" controls autoplay>
+    <source src="{{ movie.videos.all.0.file.url }}" type="video/mp4">
+    Your browser does not support the video tag.
+  </video>
+
+  {% if movie.videos.count > 1 %}
+  <div class="controls">
+    <button id="prevBtn">⏮</button>
+    <button id="playPauseBtn">⏸</button>
+    <button id="nextBtn">⏭</button>
+    <button id="muteBtn">🔊</button>
+    <input type="range" id="volumeSlider" min="0" max="1" step="0.05" value="1">
+  </div>
+  {% endif %}
+  {% else %}
+  <h2 style="color:white;">No video available for this movie.</h2>
+  {% endif %}
+</div>
+
+<audio id="clickSound" src="{% static 'sounds/click.mp3' %}"></audio>
+<audio id="backSound" src="{% static 'sounds/back.mp3' %}"></audio>
+
+<script>
+const videos = [
+{% for video in movie.videos.all %}
+  "{{ video.file.url }}"{% if not forloop.last %},{% endif %}
+{% endfor %}
+];
+
+let currentIndex = 0;
+const player = document.getElementById('player');
+const playPauseBtn = document.getElementById('playPauseBtn');
+const prevBtn = document.getElementById('prevBtn');
+const nextBtn = document.getElementById('nextBtn');
+const muteBtn = document.getElementById('muteBtn');
+const volumeSlider = document.getElementById('volumeSlider');
+const backBtn = document.getElementById('backBtn');
+const clickSound = document.getElementById('clickSound');
+const backSound = document.getElementById('backSound');
+
+function playClickSound(){ clickSound.currentTime=0; clickSound.play(); }
+function playBackSound(){ backSound.currentTime=0; backSound.play(); }
+
+function loadVideo(index){
+  if(videos[index]){
+    player.src = videos[index];
+    player.play();
+    currentIndex = index;
+    animateVideoChange();
+  }
+}
+
+/* 🎞 Smooth video transition */
+function animateVideoChange(){
+  player.style.opacity = "0";
+  setTimeout(()=>{ player.style.opacity = "1"; }, 300);
+}
+
+/* ▶ Play / Pause */
+if(playPauseBtn){
+  playPauseBtn.addEventListener('click', ()=>{
+    playClickSound();
+    if(player.paused){
+      player.play(); playPauseBtn.innerText = "⏸";
+    } else {
+      player.pause(); playPauseBtn.innerText = "▶";
+    }
+  });
+}
+
+/* ⏮ Previous / ⏭ Next */
+if(prevBtn){
+  prevBtn.addEventListener('click', ()=>{
+    playClickSound();
+    let i = currentIndex - 1;
+    if(i < 0) i = videos.length - 1;
+    loadVideo(i);
+  });
+}
+
+if(nextBtn){
+  nextBtn.addEventListener('click', ()=>{
+    playClickSound();
+    let i = currentIndex + 1;
+    if(i >= videos.length) i = 0;
+    loadVideo(i);
+  });
+}
+
+/* 🔊 Mute / Unmute */
+if(muteBtn){
+  muteBtn.addEventListener('click', ()=>{
+    playClickSound();
+    player.muted = !player.muted;
+    muteBtn.innerText = player.muted ? "🔈" : "🔊";
+  });
+}
+
+/* 🎚 Volume Control */
+volumeSlider.addEventListener('input', ()=>{
+  player.volume = volumeSlider.value;
+});
+
+/* ⌨ Keyboard Shortcuts */
+document.addEventListener('keydown', (e)=>{
+  switch(e.key.toLowerCase()){
+    case ' ':
+    case 'k': // play/pause
+      e.preventDefault();
+      playPauseBtn.click();
+      break;
+    case 'arrowright':
+    case 'n':
+      nextBtn.click();
+      break;
+    case 'arrowleft':
+    case 'p':
+      prevBtn.click();
+      break;
+    case 'arrowup':
+      player.volume = Math.min(1, player.volume + 0.05);
+      volumeSlider.value = player.volume;
+      break;
+    case 'arrowdown':
+      player.volume = Math.max(0, player.volume - 0.05);
+      volumeSlider.value = player.volume;
+      break;
+    case 'm':
+      muteBtn.click();
+      break;
+  }
+});
+
+/* 🔙 Back sound */
+if(backBtn){
+  backBtn.addEventListener('click', (e)=>{
+    playBackSound();
+    e.preventDefault();
+    setTimeout(()=>{ window.location.href = backBtn.href; }, 300);
+  });
+}
+
+/* Auto play next */
+player.addEventListener('ended', ()=>{
+  let next = currentIndex + 1;
+  if(next >= videos.length) next = 0;
+  loadVideo(next);
+});
+</script>
+
+</body>
+</html>

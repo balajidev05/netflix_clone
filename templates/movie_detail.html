@@ -1,0 +1,163 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ movie.title }} - Netflix Clone</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<style>
+body {
+    margin:0;
+    font-family:"Helvetica Neue", Helvetica, Arial, sans-serif;
+    background:#111;
+    color:#fff;
+}
+
+/* Navbar */
+.navbar-custom {
+    position: fixed; top:0; width:100%; z-index:10;
+    padding:15px 50px; display:flex; justify-content:space-between; align-items:center;
+    background: rgba(0,0,0,0.3); transition: all 0.3s;
+}
+.navbar-custom img { height:40px; }
+.back-btn {
+    color:#e50914; text-decoration:none; font-weight:bold;
+    border:1px solid #e50914; padding:8px 15px; border-radius:5px; transition: all 0.3s;
+}
+.back-btn:hover { background:#e50914; color:#fff; }
+
+/* Movie Detail Layout */
+.detail-container {
+    display:flex; flex-wrap:wrap; margin-top:100px; padding:50px;
+    gap:50px; justify-content:center;
+}
+.poster {
+    flex:0 0 300px; border-radius:15px; overflow:hidden; box-shadow:0 0 40px #e50914;
+    transition: transform 0.3s ease;
+}
+.poster img { width:100%; display:block; }
+.poster:hover { transform: scale(1.05); }
+
+.info-panel {
+    max-width:600px; display:flex; flex-direction:column; gap:15px;
+}
+.info-panel h1 { font-size:3rem; font-weight:900; }
+.info-panel p { font-size:1.1rem; line-height:1.5; color:#ccc; }
+.info-panel .meta { display:flex; flex-wrap:wrap; gap:15px; color:#aaa; }
+.info-panel .meta span { font-weight:bold; color:#ccc; }
+
+.movie-actions { display:flex; gap:20px; margin-top:10px; }
+.movie-actions button {
+    background: rgba(0,0,0,0.6); border:none; color:#fff; padding:10px 15px; border-radius:50px;
+    cursor:pointer; font-size:1.2rem; transition: all 0.3s;
+}
+.movie-actions button.active { background:#e50914; color:#fff; }
+.movie-actions button.like-icon.active { background:#00ff00; color:#000; }
+
+/* Suggested Movies Carousel */
+.suggested-row { margin:50px 0; }
+.suggested-row h2 { font-size:2rem; font-weight:700; margin-bottom:20px; }
+.suggested-container {
+    display:flex; overflow-x:auto; padding-bottom:20px; gap:15px; scroll-behavior:smooth;
+}
+.suggested-card {
+    flex:0 0 200px; height:300px; border-radius:10px; overflow:hidden; background:#222;
+    position:relative; cursor:pointer; transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+.suggested-card img { width:100%; height:100%; object-fit:cover; }
+.suggested-card:hover { transform:scale(1.1); box-shadow:0 0 25px #e50914; }
+.suggested-overlay {
+    position:absolute; bottom:0; width:100%; text-align:center; font-weight:bold; color:#fff;
+    padding:5px 0; background:rgba(0,0,0,0.6); opacity:0; transition:opacity 0.3s;
+}
+.suggested-card:hover .suggested-overlay { opacity:1; }
+
+/* Footer */
+footer { text-align:center; padding:30px; color:#777; }
+</style>
+</head>
+<body>
+
+<nav class="navbar-custom">
+    <img src="https://upload.wikimedia.org/wikipedia/commons/0/08/Netflix_2015_logo.svg" alt="Logo" />
+    <a href="{% url 'movies:movie_list' %}" class="back-btn">← Back</a>
+</nav>
+
+<!-- Movie Details -->
+<div class="detail-container">
+    <!-- Poster -->
+    <div class="poster">
+        <img src="{{ movie.image.url }}" alt="{{ movie.title }}">
+    </div>
+
+    <!-- Info Panel -->
+    <div class="info-panel">
+        <h1>{{ movie.title }}</h1>
+        <p>{{ movie.description }}</p>
+
+        <div class="meta">
+            {% if movie.genre %}<span>Genre: {{ movie.genre }}</span>{% endif %}
+            {% if movie.director %}<span>Director: {{ movie.director }}</span>{% endif %}
+            {% if movie.cast %}<span>Cast: {{ movie.cast }}</span>{% endif %}
+        </div>
+
+        <div class="movie-actions">
+            <button id="favBtn" class="fav-icon {% if movie in user.favourites.all %}active{% endif %}">❤</button>
+            <button id="likeBtn" class="like-icon {% if movie in user.likes.all %}active{% endif %}">👍</button>
+            <button class="btn-play" onclick="window.location.href='{% url 'movies:movie_play' movie.uuid %}'">▶ Play</button>
+        </div>
+    </div>
+</div>
+
+<!-- Suggested Movies -->
+{% if movies %}
+<div class="suggested-row">
+    <h2>Suggested Movies</h2>
+    <div class="suggested-container">
+        {% for m in movies %}
+            {% if m.uuid != movie.uuid %}
+            <div class="suggested-card" onclick="window.location.href='{% url 'movies:movie_detail' m.uuid %}'">
+                <img src="{{ m.image.url }}" alt="{{ m.title }}">
+                <div class="suggested-overlay">{{ m.title }}</div>
+            </div>
+            {% endif %}
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<footer>
+    <p>Netflix Clone Project — Developed by Balaji ❤️</p>
+</footer>
+
+<script>
+// Navbar scroll effect
+window.addEventListener("scroll", ()=>{
+    const navbar = document.querySelector(".navbar-custom");
+    navbar.style.backgroundColor = window.scrollY>50?"rgba(0,0,0,0.9)":"rgba(0,0,0,0.3)";
+});
+
+// Favourite & Like Buttons AJAX
+const favBtn = document.getElementById('favBtn');
+const likeBtn = document.getElementById('likeBtn');
+
+favBtn?.addEventListener('click', ()=>{
+    fetch("{% url 'movies:toggle_favourite' movie.id %}", {
+        method:'POST',
+        headers:{'X-CSRFToken':'{{ csrf_token }}'}
+    }).then(res=>res.json())
+      .then(data=> favBtn.classList.toggle('active', data.favourite));
+});
+
+likeBtn?.addEventListener('click', ()=>{
+    fetch("{% url 'movies:toggle_like' movie.id %}", {
+        method:'POST',
+        headers:{'X-CSRFToken':'{{ csrf_token }}'}
+    }).then(res=>res.json())
+      .then(data=> likeBtn.classList.toggle('active', data.like));
+});
+</script>
+
+</body>
+</html>
